@@ -18,7 +18,7 @@ COPY . /app/kommonitor-importer/
 RUN mvn -f ./kommonitor-importer/pom.xml clean install -Dapp.finalName=kommonitor-importer-app
 
 # ---- Run the application ----
-FROM eclipse-temurin:17.0.21_9-jdk-alpine-3.24
+FROM eclipse-temurin:17.0.21.1_2-jdk-alpine-3.24
 WORKDIR /app
 
 # Copy from the base build image
