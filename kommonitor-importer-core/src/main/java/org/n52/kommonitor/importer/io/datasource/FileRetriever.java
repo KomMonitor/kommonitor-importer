@@ -52,10 +52,12 @@ public class FileRetriever extends AbstractDataSourceRetriever<File> {
         if (!fileNameOpt.isPresent()) {
             throw new ImportParameterException("Missing parameter: " + PARAM_NAME);
         }
-        File file = storageService.get(fileNameOpt.get());
-        if (!file.exists()) {
+        try {
+            return storageService.open(fileNameOpt.get());
+        } catch (java.nio.file.NoSuchFileException missing) {
             throw new DataSourceRetrieverException("No stored file with name: " + fileNameOpt.get());
+        } catch (java.io.IOException ex) {
+            throw new DataSourceRetrieverException("Upload unavailable for the current owner.", ex);
         }
-        return new Dataset<>(file);
     }
 }

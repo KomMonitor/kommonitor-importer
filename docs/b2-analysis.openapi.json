@@ -1,0 +1,1412 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KomMonitor additive B2 analysis API",
+    "version": "1.0.0",
+    "description": "Local additive contract. Existing import/dry-run routes retain their semantics. Analysis retains owner-bound temporary snapshots and releases distinct snapshot-specific FILE names in owner-scoped storage with an independent release TTL. No data-management writes occur through these endpoints."
+  },
+  "servers": [
+    {
+      "url": "/importer"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/analysis": {
+      "post": {
+        "operationId": "analyzeSource",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request": {
+                    "$ref": "#/components/schemas/AnalysisRequest"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "request"
+                ]
+              },
+              "encoding": {
+                "request": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bounded structural analysis and immutable final-import snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid source, unsupported interpretation or missing required converter parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authenticated owner required, including installations without the legacy security filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or analysis missing, foreign or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Configured source/archive/structure resource limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Session or analysis admission limit reached (ANALYSIS_REJECTED), or the global released-file quota is full (RELEASE_QUOTA_EXCEEDED). For a full file quota, retry once released files expire.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "ReleaseQuotaExceeded": {
+                    "$ref": "#/components/examples/ReleaseQuotaExceeded"
+                  },
+                  "SessionLimitReached": {
+                    "$ref": "#/components/examples/SessionLimitReached"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analysis/{id}/preview": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Opaque caller-owned analysis identifier."
+        }
+      ],
+      "post": {
+        "operationId": "previewAnalysis",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Actual existing-converter output. Fingerprint binds source bytes and the complete preview request. The frontend must discard stale responses after input changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid source, unsupported interpretation or missing required converter parameters. Includes AGGREGATION_INVALID for incomplete, repeated or base-unit aggregation definitions and unknown enum values are rejected during JSON binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authenticated owner required, including installations without the legacy security filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or analysis missing, foreign or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Configured source/archive/structure resource limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Analysis admission limit reached (ANALYSIS_REJECTED), or the global released-file quota is full (RELEASE_QUOTA_EXCEEDED). For a full file quota, retry once released files expire.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "ReleaseQuotaExceeded": {
+                    "$ref": "#/components/examples/ReleaseQuotaExceeded"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analysis/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Opaque caller-owned analysis identifier."
+        }
+      ],
+      "delete": {
+        "operationId": "deleteAnalysis",
+        "responses": {
+          "204": {
+            "description": "Caller-owned session and snapshot removed."
+          },
+          "400": {
+            "description": "Invalid source, unsupported interpretation or missing required converter parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authenticated owner required, including installations without the legacy security filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source or analysis missing, foreign or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Configured source/archive/structure resource limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Owner/global session or retained-memory admission limit reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ParameterValueType": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.ParameterValueType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "ConverterDefinitionType": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "encoding": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "encodingMethod": {
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParameterValueType"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "mimeType"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.ConverterDefinitionType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "DataSourceDefinitionType": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "FILE",
+              "INLINE",
+              "HTTP",
+              "OGCAPI_FEATURES"
+            ]
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParameterValueType"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "parameters"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.DataSourceDefinitionType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "AttributeMappingType": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mappingName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "string",
+              "integer",
+              "float",
+              "date"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.AttributeMappingType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "TimeseriesMappingType": {
+        "type": "object",
+        "properties": {
+          "indicatorValueProperty": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "timestampProperty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "indicatorValueProperty"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.TimeseriesMappingType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "IndicatorPropertyMappingType": {
+        "type": "object",
+        "properties": {
+          "spatialReferenceKeyProperty": {
+            "type": "string"
+          },
+          "timeseriesMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeseriesMappingType"
+            }
+          },
+          "keepMissingOrNullValueIndicator": {
+            "type": "boolean"
+          },
+          "attributeMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeMappingType"
+            }
+          }
+        },
+        "required": [
+          "spatialReferenceKeyProperty",
+          "timeseriesMappings",
+          "keepMissingOrNullValueIndicator"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.IndicatorPropertyMappingType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "SpatialResourcePropertyMappingType": {
+        "type": "object",
+        "properties": {
+          "identifierProperty": {
+            "type": "string"
+          },
+          "nameProperty": {
+            "type": "string"
+          },
+          "validStartDateProperty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validEndDateProperty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arisenFromProperty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keepAttributes": {
+            "type": "boolean"
+          },
+          "keepMissingOrNullValueAttributes": {
+            "type": "boolean"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeMappingType"
+            }
+          }
+        },
+        "required": [
+          "identifierProperty",
+          "nameProperty",
+          "keepAttributes",
+          "keepMissingOrNullValueAttributes"
+        ],
+        "description": "Existing importer DTO, org.n52.kommonitor.models.SpatialResourcePropertyMappingType. The model source is authoritative; this local schema describes its B2 use."
+      },
+      "SourcePosition": {
+        "type": "object",
+        "properties": {
+          "structure": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "featureId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "structure",
+          "row"
+        ],
+        "description": "Stable source position. CSV first physical line of logical record, XLSX original sheet row, geometry sources one-based feature position. Never a sorted preview index."
+      },
+      "Finding": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "NOTE",
+              "DECISION"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "sourcePosition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "severity",
+          "category",
+          "code",
+          "message"
+        ],
+        "description": "Business categories KEY,TIME_GAP,OUTLIER,GEOMETRY_COUNT; also STRUCTURE,CRS,SOURCE,CONVERSION. NOT_CHECKABLE is distinct from CHECKED_OK. Thresholds and reference data come only from Checks."
+      },
+      "Column": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "UNKNOWN",
+              "DATE",
+              "NUMBER",
+              "STRING"
+            ]
+          },
+          "examples": {
+            "type": "array",
+            "items": {}
+          },
+          "nullable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "examples",
+          "nullable"
+        ]
+      },
+      "Structure": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            }
+          },
+          "rowCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "rowCount"
+        ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "KEY",
+              "TIME",
+              "VALUE",
+              "NAME"
+            ]
+          },
+          "column": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "NAME_AND_CONTENT",
+              "CONTENT",
+              "NAME"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "column",
+          "reason",
+          "confidence"
+        ],
+        "description": "Rule evidence, not a numerical probability. Suggestions never change source data or final mapping."
+      },
+      "Geometry": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {}
+          },
+          "geometries": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "SourceRow": {
+        "type": "object",
+        "properties": {
+          "sourcePosition": {
+            "$ref": "#/components/schemas/SourcePosition"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Geometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sourcePosition",
+          "values"
+        ],
+        "description": "Source geometry stays in the declared source CRS. It must not be drawn as WGS84. Use Preview.featureCollection instead."
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataSourceDefinitionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dataSource"
+        ],
+        "description": "Source-first analysis returns the display filename and null dataSource. An error-free final preview returns a snapshot-specific FILE NAME definition for existing dry-run and final-import APIs. Repeated previews reuse that reference; distinct snapshots with identical display names retain separate files. Released files survive analysis deletion/expiry. The same principal can use the reference until its separate release TTL expires (default 24 hours). General uploads retain their naming and overwrite behavior within each owner’s storage."
+      },
+      "AnalysisRequest": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "$ref": "#/components/schemas/DataSourceDefinitionType"
+          },
+          "converter": {
+            "$ref": "#/components/schemas/ConverterDefinitionType"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "separator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "crs": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/AnalysisTarget"
+          }
+        },
+        "required": [
+          "converter"
+        ],
+        "description": "Supply multipart file or admitted dataSource. Omit target for source-first structure analysis. An optional target preserves legacy early target binding. Named FILE sources require the legacy target-bound path and must belong to the caller."
+      },
+      "AnalysisResponse": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "separator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selectedStructure": {
+            "type": "string"
+          },
+          "structures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Structure"
+            }
+          },
+          "sampleRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "timeseriesSuggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeseriesMappingType"
+            },
+            "description": "Flat object arrays only. Strict DATE_YYYY-MM-DD fields propose indicatorValueProperty and fixed timestamp, without timestampProperty. Requires explicit confirmation. Invalid fields yield INVALID_DATE_FIELD findings and no mapping."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "crs": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "crsReason": {
+            "type": "string"
+          },
+          "extent": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "geometryTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysisId",
+          "expiresAt",
+          "source",
+          "mimeType",
+          "structures",
+          "sampleRows",
+          "findings",
+          "truncated"
+        ]
+      },
+      "Checks": {
+        "type": "object",
+        "properties": {
+          "referenceKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000
+          },
+          "expectedGeometryCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timeIntervalMonths": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200
+          },
+          "outlierIqrFactor": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [],
+        "description": "Explicit caller-provided business references. Absent references produce NOT_CHECKABLE. IQR R7 output is a statistical hint and never an invented approved business threshold."
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "properties": {
+          "converter": {
+            "$ref": "#/components/schemas/ConverterDefinitionType"
+          },
+          "indicatorPropertyMapping": {
+            "$ref": "#/components/schemas/IndicatorPropertyMappingType"
+          },
+          "spatialPropertyMapping": {
+            "$ref": "#/components/schemas/SpatialResourcePropertyMappingType"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "checks": {
+            "$ref": "#/components/schemas/Checks"
+          },
+          "target": {
+            "$ref": "#/components/schemas/AnalysisTarget"
+          },
+          "aggregations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AggregationType"
+            },
+            "description": "Optional existing indicator update definitions. Unique additional target units and source key columns. The indicator identity is inherited from the completion target. Invalid definitions are rejected before conversion."
+          }
+        },
+        "required": [
+          "converter"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "indicatorPropertyMapping"
+            ],
+            "not": {
+              "required": [
+                "spatialPropertyMapping"
+              ]
+            }
+          },
+          {
+            "required": [
+              "spatialPropertyMapping"
+            ],
+            "not": {
+              "required": [
+                "indicatorPropertyMapping"
+              ]
+            }
+          }
+        ],
+        "description": "Completion check. target is required for source-only sessions; legacy bound sessions may omit it and cannot change it. Every completion request rechecks current target permissions and server reference data. The effective target participates in the fingerprint."
+      },
+      "TimeseriesValue": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "value",
+          "timestamp"
+        ]
+      },
+      "IndicatorValue": {
+        "type": "object",
+        "properties": {
+          "spatialReferenceKey": {
+            "type": "string"
+          },
+          "timeSeriesValueList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeseriesValue"
+            }
+          },
+          "upperSpatialUnitReferences": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "spatialReferenceKey",
+          "timeSeriesValueList"
+        ]
+      },
+      "ConvertedSpatialResource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attributes": {
+            "type": "object"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Geometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "geometry"
+        ]
+      },
+      "PreviewRow": {
+        "type": "object",
+        "properties": {
+          "sourcePositions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcePosition"
+            }
+          },
+          "sourcePosition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "converted": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IndicatorValue"
+              },
+              {
+                "$ref": "#/components/schemas/ConvertedSpatialResource"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sourcePositions",
+          "converted"
+        ],
+        "description": "Grouped indicator rows carry all matching source positions; sourcePosition is the first position for simple table clients. Aggregation rows carry at most five source-position examples, explicitly described by their target finding."
+      },
+      "Feature": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "Feature"
+          },
+          "id": {
+            "type": "string"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Geometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "properties": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ]
+      },
+      "FeatureCollection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "FeatureCollection"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ]
+      },
+      "PreviewResponse": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string"
+          },
+          "configurationFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "outputCrs": {
+            "const": "EPSG:4326"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRow"
+            }
+          },
+          "featureCollection": {
+            "$ref": "#/components/schemas/FeatureCollection"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "checkedRows": {
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Import source after error-free completion. Null when blocking findings prevent completion."
+          },
+          "aggregations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AggregationPreview"
+            },
+            "description": "Empty for a single preview. Independent actual results in definition order; never copy base rows."
+          }
+        },
+        "required": [
+          "analysisId",
+          "configurationFingerprint",
+          "outputCrs",
+          "rows",
+          "featureCollection",
+          "findings",
+          "truncated",
+          "checkedRows"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Open string code. Release quota errors use RELEASE_QUOTA_EXCEEDED, other ResponseStatusException errors use ANALYSIS_REJECTED, generic failures use ANALYSIS_FAILED, and AnalysisRejectedException preserves its specific code. Examples are not exhaustive.",
+            "examples": [
+              "ANALYSIS_REJECTED",
+              "RELEASE_QUOTA_EXCEEDED",
+              "ANALYSIS_FAILED",
+              "JSON_ARRAY_INVALID",
+              "ANALYSIS_TIMEOUT",
+              "AGGREGATION_INVALID",
+              "XLS_NOT_SUPPORTED",
+              "SOURCE_TARGET_REQUIRED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "AnalysisTarget": {
+        "type": "object",
+        "properties": {
+          "resourceType": {
+            "type": "string",
+            "enum": [
+              "INDICATOR",
+              "SPATIAL_UNIT",
+              "GEORESOURCE"
+            ]
+          },
+          "resourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spatialUnitId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "resourceType",
+          "resourceId",
+          "spatialUnitId"
+        ],
+        "description": "Existing or creation destination. INDICATOR requires spatialUnitId; other types require null. Current target permissions are checked at completion."
+      },
+      "IndicatorPOSTInputTypeValueMapping": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date"
+          },
+          "indicatorValue": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "description": "Existing generated final-import value mapping; preview never writes or encodes these caller values."
+      },
+      "IndicatorPOSTInputTypeIndicatorValues": {
+        "type": "object",
+        "properties": {
+          "spatialReferenceKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valueMapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndicatorPOSTInputTypeValueMapping"
+            }
+          }
+        }
+      },
+      "IndicatorPUTInputType": {
+        "type": "object",
+        "required": [
+          "permissions",
+          "applicableSpatialUnit",
+          "indicatorValues",
+          "isPublic",
+          "ownerId"
+        ],
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applicableSpatialUnit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing import-contract spatial-unit name (spatialUnitLevel). Final import and importedAggregations.spatialUnit retain names; preview authorization, references and response targets use resolved spatialUnitId values."
+          },
+          "indicatorValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndicatorPOSTInputTypeIndicatorValues"
+            },
+            "default": []
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "ownerId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "description": "Existing update metadata from the existing target adapter, not a grant of rights. indicatorValues may be omitted to use the generated empty list default; the final-import encoder replaces them with calculated output."
+      },
+      "AggregationType": {
+        "type": "object",
+        "required": [
+          "aggregateFunction",
+          "indicatorPutBody",
+          "spatialReferenceKeyProperty"
+        ],
+        "properties": {
+          "aggregateFunction": {
+            "type": "string",
+            "enum": [
+              "COUNT",
+              "MEAN",
+              "MAX",
+              "MIN",
+              "SUM",
+              "MEDIAN"
+            ]
+          },
+          "indicatorPutBody": {
+            "$ref": "#/components/schemas/IndicatorPUTInputType"
+          },
+          "spatialReferenceKeyProperty": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "description": "The existing final update AggregationType. Additional units and source key columns must each be unique and the unit must differ from the base unit. Only existing indicators are supported. applicableSpatialUnit contains the existing spatial-unit name (spatialUnitLevel). Preview resolves it through the accessible user-token-bound SpatialUnitsApi catalogue. Missing, inaccessible or ambiguous names block preview and source release. Resolved IDs must differ from the base ID and each other."
+      },
+      "AggregationPreview": {
+        "type": "object",
+        "required": [
+          "target",
+          "aggregateFunction",
+          "spatialReferenceKeyProperty",
+          "rows",
+          "findings",
+          "checkedRows",
+          "totalRows",
+          "truncated"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/AnalysisTarget",
+            "description": "The inherited indicator resourceId and the actual spatialUnitId resolved from the name-based import definition. Effective resolved IDs participate in configurationFingerprint."
+          },
+          "aggregateFunction": {
+            "type": "string",
+            "enum": [
+              "COUNT",
+              "MEAN",
+              "MAX",
+              "MIN",
+              "SUM",
+              "MEDIAN"
+            ]
+          },
+          "spatialReferenceKeyProperty": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRow"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "checkedRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "description": "Actual IndicatorCalculator output for this separately authorized target, calculated but never stored. checkedRows counts examined source rows; totalRows counts calculated groups; rows is limited by the requested limit. Each row carries up to five actual source-position examples. Findings use this target own server-read references against calculated values. Target errors also appear at the response top level and suppress source release."
+      }
+    },
+    "examples": {
+      "ReleaseQuotaExceeded": {
+        "value": {
+          "code": "RELEASE_QUOTA_EXCEEDED",
+          "message": "Die Freigabequote ist voll. Versuchen Sie es erneut, sobald bereitgestellte Dateien abgelaufen sind."
+        }
+      },
+      "SessionLimitReached": {
+        "value": {
+          "code": "ANALYSIS_REJECTED",
+          "message": "Analysegrenze erreicht. Alte Analysen schließen."
+        }
+      }
+    }
+  }
+}

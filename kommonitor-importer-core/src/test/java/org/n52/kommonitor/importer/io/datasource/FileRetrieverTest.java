@@ -24,12 +24,12 @@ public class FileRetrieverTest {
 
     @Test
     @DisplayName("Test retrieve file dataset for an existing file")
-    void testRetrieveFileDatasetForExistingFile() throws DataSourceRetrieverException, ImportParameterException {
+    void testRetrieveFileDatasetForExistingFile() throws java.io.IOException, DataSourceRetrieverException, ImportParameterException {
         FileStorageService storageService = Mockito.mock(FileStorageService.class);
         File file = Mockito.mock(File.class);
         Mockito.when(file.getName()).thenReturn(FILE_NAME);
         Mockito.when(file.exists()).thenReturn(true);
-        Mockito.when(storageService.get(Mockito.anyString())).thenReturn(file);
+        Mockito.when(storageService.open(FILE_NAME)).thenReturn(new Dataset<>(file));
 
         FileRetriever retriever = new FileRetriever(storageService);
         DataSourceDefinitionType dataSourceDefinition = createDataSourceDefinition();
@@ -53,12 +53,12 @@ public class FileRetrieverTest {
 
     @Test
     @DisplayName("Test retrieve file dataset should throw DataSourceRetrieverException for non existing file")
-    void testRetrieveFileDatasetShouldThrowDatasourceRetrieverExceptionForNonExistingFile() {
+    void testRetrieveFileDatasetShouldThrowDatasourceRetrieverExceptionForNonExistingFile() throws java.io.IOException {
         FileStorageService storageService = Mockito.mock(FileStorageService.class);
         File file = Mockito.mock(File.class);
         Mockito.when(file.getName()).thenReturn(FILE_NAME);
         Mockito.when(file.exists()).thenReturn(false);
-        Mockito.when(storageService.get(Mockito.anyString())).thenReturn(file);
+        Mockito.when(storageService.open(FILE_NAME)).thenThrow(new java.nio.file.NoSuchFileException(FILE_NAME));
 
         FileRetriever retriever = new FileRetriever(storageService);
         DataSourceDefinitionType dataSourceDefinition = createDataSourceDefinition();

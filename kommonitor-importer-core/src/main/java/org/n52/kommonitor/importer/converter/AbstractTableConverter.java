@@ -57,6 +57,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 	protected static final String COMMA_URL_ENCODED = "%2C";
 //	private static final String MIME_EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 	private static final String MIME_EXCEL = "application/excel-spreadsheet";
+	private static final String MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 	private static final String MIME_CSV = "text/csv";
 	protected static final String DEFAULT_ENCODING = "UTF-8";
 	private static final String LATIN_1_ENCODING = "ISO-8859-1";
@@ -85,6 +86,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		
 		this.params = new HashSet<>();
 		this.params.add(new ConverterParameter(PARAM_SEP, PARAM_SEP_DESC, ConverterParameter.ParameterTypeValues.STRING, false));
+		this.params.add(new ConverterParameter("Arbeitsblatt", "Exakter Name des XLSX-Arbeitsblatts, sonst erstes Blatt", ConverterParameter.ParameterTypeValues.STRING, false));
 		if(this.geocoder_baseUrl == null) {
 			this.geocoder_baseUrl = "https://geocoder.fbg-hsbo.de/geocoder";
 		}
@@ -95,6 +97,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		Set<String> mimeTypes = new HashSet<>();
         mimeTypes.add(MIME_CSV);
         mimeTypes.add(MIME_EXCEL);
+        mimeTypes.add(MIME_XLSX);
         return mimeTypes;
 	}
 
@@ -135,6 +138,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		try {
             return convertIndicatorsFromTable(converterDefinition, dataset, propertyMapping, null);
         } catch (Exception e) {
+            if(e instanceof org.n52.kommonitor.importer.analysis.AnalysisRejectedException rejected)throw rejected;
 			throw new ConverterException("Error while parsing dataset. Error message: " + e.getMessage(), e);
 		}
 	}
@@ -144,6 +148,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		try {
 			return convertIndicatorsFromTable(converterDefinition, dataset, propertyMapping, aggregationDefinitions);
 		} catch (Exception e) {
+            if(e instanceof org.n52.kommonitor.importer.analysis.AnalysisRejectedException rejected)throw rejected;
 			throw new ConverterException("Error while parsing dataset. Error message: " + e.getMessage(), e);
 		}
 	}
@@ -155,6 +160,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
         try {
             return convertSpatialResourcesFromTable(converterDefinition, dataset, propertyMapping);
         } catch (Exception e) {
+            if(e instanceof org.n52.kommonitor.importer.analysis.AnalysisRejectedException rejected)throw rejected;
 			throw new ConverterException("Error while parsing dataset. Error message: " + e.getMessage(), e);
 		}
 	}
@@ -195,7 +201,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		File csvFile;
 		String fileName = "tmp-CSV-";
 		String fileEnding = ".csv";
-		if(converterDefinition.getMimeType().equalsIgnoreCase(MIME_EXCEL)) {
+		if(converterDefinition.getMimeType().equalsIgnoreCase(MIME_EXCEL) || converterDefinition.getMimeType().equalsIgnoreCase(MIME_XLSX)) {
 			csvFile = convertExcelToCsvFile(converterDefinition, dataset, fileName, fileEnding, SEPARATOR_COMMA);
 			forceSeparatorConverterParameter_asComma(converterDefinition);
 		}
@@ -230,36 +236,37 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 
 	private File convertToCsvFile(ConverterDefinitionType converterDefinition, Dataset dataset, String fileName, String fileEnding)
 			throws ConverterException, IOException {
-		File csvInputFile;
-		File csvFile_UTF8;
-		InputStream inputStream = getInputStream(converterDefinition, dataset);
-		Path newTmpFilePath = Files.createTempFile(fileName, fileEnding);
-		
-		java.nio.file.Files.copy(
-				inputStream, 
-				newTmpFilePath, 
-				StandardCopyOption.REPLACE_EXISTING);
-		
-		csvInputFile = newTmpFilePath.toFile();
-		
-		Path newTmpFilePath_utf8 = Files.createTempFile(fileName + "_UTF-8", fileEnding);
-
-		if (converterDefinition.getEncodingMethod() == null ||
-				converterDefinition.getEncodingMethod().equals(ConverterDefinitionType.EncodingMethodEnum.AUTO)) {
-			LOG.debug("Use '{}' as encoding detection strategy. Trying to guess the encoding from the dataset content.", ConverterDefinitionType.EncodingMethodEnum.AUTO);
-			csvFile_UTF8 = FileUtils.convertFileToUtf8(csvInputFile, newTmpFilePath_utf8.toFile());
-		}
-		else {
-			if (converterDefinition.getEncoding() == null || converterDefinition.getEncoding().isEmpty()) {
-				LOG.debug("Encoding detection strategy is 'manual', but no encoding has been provided. Will use " +
-						"default encoding '{}' for dataset.", getDefaultEncoding());
-				csvFile_UTF8 = FileUtils.convertFileToUtf8(csvInputFile, newTmpFilePath_utf8.toFile(), getDefaultEncoding());
-			} else {
-				csvFile_UTF8 = FileUtils.convertFileToUtf8(csvInputFile, newTmpFilePath_utf8.toFile(), converterDefinition.getEncoding());
+		Path csv = Files.createTempFile(fileName, fileEnding);
+		Path converted = null;
+		try {
+			try (InputStream input = getInputStream(converterDefinition, dataset)) {
+				Files.copy(input, csv, StandardCopyOption.REPLACE_EXISTING);
 			}
+			String encoding = converterDefinition.getEncoding();
+			var method = converterDefinition.getEncodingMethod();
+			if (method == null || method == ConverterDefinitionType.EncodingMethodEnum.AUTO) {
+				try (InputStream input = Files.newInputStream(csv)) {
+					encoding = FileUtils.getCsvEncoding(input);
+				}
+				if (StandardCharsets.UTF_8.name().equals(encoding)) {
+					return csv.toFile();
+				}
+			} else if (encoding == null || encoding.isEmpty()) {
+				encoding = getDefaultEncoding();
+			}
+			converted = Files.createTempFile(fileName + "_UTF-8", fileEnding);
+			return FileUtils.convertFileToUtf8(csv.toFile(), converted.toFile(), encoding);
+		} catch (IOException | ConverterException | RuntimeException failure) {
+			try {
+				Files.deleteIfExists(csv);
+				if (converted != null) {
+					Files.deleteIfExists(converted);
+				}
+			} catch (IOException cleanupFailure) {
+				failure.addSuppressed(cleanupFailure);
+			}
+			throw failure;
 		}
-		
-		return csvFile_UTF8;
 	}
 	
 	 private static final Pattern rxquote = Pattern.compile("\"");
@@ -289,16 +296,12 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		Path newTmpFilePath = Files.createTempFile(fileName, fileEnding);
 		File csvFile = newTmpFilePath.toFile();
 		
-		Workbook wb = new XSSFWorkbook(inputStream);
-		int sheetNo = 0;
-
-		DataFormatter formatter = new DataFormatter();
-
-		PrintStream out = new PrintStream(new FileOutputStream(csvFile),
-                true, StandardCharsets.UTF_8);
-
-		{
-		    Sheet sheet = wb.getSheetAt(sheetNo);
+		try (inputStream; Workbook wb = new XSSFWorkbook(inputStream);
+		     PrintStream out = new PrintStream(new FileOutputStream(csvFile), true, StandardCharsets.UTF_8)) {
+		    DataFormatter formatter = new DataFormatter();
+		    Optional<String> selectedSheet = getParameterValue("Arbeitsblatt", converterDefinition.getParameters());
+		    Sheet sheet = selectedSheet.isPresent() ? wb.getSheet(selectedSheet.get()) : wb.getSheetAt(0);
+		    if (sheet == null) throw new ConverterException("Selected XLSX worksheet does not exist.");
 		    for (int r = 0, rn = sheet.getLastRowNum() ; r <= rn ; r++) {
 		        Row row = sheet.getRow(r);
 		        if ( row == null ) { out.println(csvSeparator); continue; }
@@ -315,8 +318,6 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		        out.println();
 		    }
 		}
-		out.close();
-		wb.close();
 		
 		return csvFile;
 	}
@@ -351,6 +352,7 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		SimpleFeatureType featureType = null;
         SimpleFeatureBuilder featureBuilder = null;
         while (iterator.hasNext()) {
+                org.n52.kommonitor.importer.analysis.AnalysisBudget.check();
             SimpleFeature feature = iterator.next();
             if(featureType == null) {
             	featureType = getGeometryEnrichedFeatureTypeBuilder(feature);
@@ -645,9 +647,10 @@ public abstract class AbstractTableConverter extends AbstractConverter {
 		SimpleFeatureBuilder featureBuilder = new SimpleFeatureBuilder(featureType);
 		DefaultFeatureCollection featureCollection = new DefaultFeatureCollection();
 		
-		// get actual features beginning from index 1
-		for (int i = 1; i < csvRows.size(); i++) {
-			String[] csvRow = csvRows.get(i);
+		// OpenCSV returns sequential rows; avoid repeated indexed traversal of its LinkedList.
+		for (Iterator<String[]> rows = csvRows.listIterator(1); rows.hasNext();) {
+            org.n52.kommonitor.importer.analysis.AnalysisBudget.check();
+			String[] csvRow = rows.next();
 			
 			if (isOnlyEmptyValues(csvRow)) {
 				continue;

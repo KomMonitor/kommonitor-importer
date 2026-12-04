@@ -127,7 +127,7 @@ public class GeopackageConverter extends AbstractConverter {
         try {
             dataStore = openDataStore(tmpFile);
             FeatureCollection<SimpleFeatureType, SimpleFeature> collection = readFeatureCollection(dataStore, converterDefinition);
-            spatialResources = featureDecoder.decodeFeatureCollectionToSpatialResources((SimpleFeatureCollection) collection, propertyMapping, CRS.decode(crsOpt.get()));
+            spatialResources = featureDecoder.withDateFormat(converterDefinition).decodeFeatureCollectionToSpatialResources((SimpleFeatureCollection) collection, propertyMapping, CRS.decode(crsOpt.get()));
         } catch (FactoryException ex) {
             throw new ImportParameterException(String.format("Invalid CRS parameter '%s'.", crsOpt.get()), ex);
         } finally {
@@ -182,7 +182,7 @@ public class GeopackageConverter extends AbstractConverter {
             dataStore = openDataStore(tmpFile);
             FeatureCollection<SimpleFeatureType, SimpleFeature> collection = readFeatureCollection(dataStore, converterDefinition);
 
-            indicatorValueList = featureDecoder.decodeFeatureCollectionToIndicatorValues((SimpleFeatureCollection) collection, propertyMapping, aggregationDefinitions);
+            indicatorValueList = featureDecoder.withDateFormat(converterDefinition).decodeFeatureCollectionToIndicatorValues((SimpleFeatureCollection) collection, propertyMapping, aggregationDefinitions);
         } finally {
             cleanUp(dataStore, tmpFile);
         }
@@ -194,6 +194,14 @@ public class GeopackageConverter extends AbstractConverter {
             indicatorValueList = groupIndicatorValues(indicatorValueList);
         }
         return indicatorValueList;
+    }
+
+    public SimpleFeatureCollection inspectSource(ConverterDefinitionType definition, Dataset dataset) throws IOException, ImportParameterException, ConverterException {
+        Path file;
+        try(InputStream input=getInputStream(definition,dataset)){file=storeDatasetAsTempFile(input);}
+        DataStore store=null;
+        try {store=openDataStore(file);return (SimpleFeatureCollection)readFeatureCollection(store,definition,true);}
+        finally {cleanUp(store,file);}
     }
 
     private DataStore openDataStore(Path tmpFile) throws IOException {
@@ -226,9 +234,15 @@ public class GeopackageConverter extends AbstractConverter {
 
     private FeatureCollection<SimpleFeatureType, SimpleFeature> readFeatureCollection(DataStore dataStore, ConverterDefinitionType converterDefinition)
             throws IOException, ImportParameterException {
+        return readFeatureCollection(dataStore,converterDefinition,false);
+    }
+
+    private FeatureCollection<SimpleFeatureType, SimpleFeature> readFeatureCollection(DataStore dataStore, ConverterDefinitionType converterDefinition,boolean detached)
+            throws IOException, ImportParameterException {
 
         Optional<String> layerOpt = this.getParameterValue(PARAM_LAYER_, converterDefinition.getParameters());
 
+        try {
         // Check if the layer parameter is set. If so, check if the layer is present within the Geopackage.
         // Otherwise, use the first layer name of the Geopackage.
         String typeName = dataStore.getTypeNames()[0];
@@ -246,7 +260,16 @@ public class GeopackageConverter extends AbstractConverter {
                 dataStore.getFeatureSource(typeName);
 
         FeatureCollection<SimpleFeatureType, SimpleFeature> collection = source.getFeatures();
-        return collection;
+        if(!detached)return collection;
+        var copy=new org.geotools.feature.DefaultFeatureCollection(null,collection.getSchema());
+        try(var iterator=collection.features()) {
+            while(iterator.hasNext()) {
+                org.n52.kommonitor.importer.analysis.AnalysisBudget.check();
+                copy.add(org.geotools.feature.simple.SimpleFeatureBuilder.copy(iterator.next()));
+            }
+        }
+        return copy;
+        } finally {if(detached)dataStore.dispose();}
     }
 
     private ConverterParameter createCrsParameter() {

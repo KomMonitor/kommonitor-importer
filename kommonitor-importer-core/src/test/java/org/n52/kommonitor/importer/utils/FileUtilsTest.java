@@ -1,5 +1,7 @@
 package org.n52.kommonitor.importer.utils;
 
+import org.n52.kommonitor.importer.analysis.AnalysisBudget;
+import org.n52.kommonitor.importer.analysis.AnalysisRejectedException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,32 @@ public class FileUtilsTest {
         InputStream input = new ByteArrayInputStream(CONTENT.getBytes(StandardCharsets.ISO_8859_1));
 
         Assertions.assertEquals(ISO_8859_1, FileUtils.getInputStreamEncoding(input));
+    }
+
+    @Test
+    void detectsCsvEncodingWhenNonAsciiTextFollowsDetectorSample() throws IOException {
+        String csv = "id;name\n" + "001;Nord\n".repeat(1100) + "002;Süd\n";
+        for (Charset charset : new Charset[]{StandardCharsets.UTF_8, StandardCharsets.ISO_8859_1}) {
+            try (var input = new ByteArrayInputStream(csv.getBytes(charset))) {
+                Assertions.assertEquals(charset.name(), FileUtils.getCsvEncoding(input));
+            }
+        }
+    }
+
+    @Test
+    void retainsDetectedEscapeBasedCsvEncoding() throws IOException {
+        var charset = Charset.forName("ISO-2022-JP");
+        try (var input = new ByteArrayInputStream("id;name\n001;日本語\n".getBytes(charset))) {
+            Assertions.assertEquals(charset.name(), FileUtils.getCsvEncoding(input));
+        }
+    }
+
+    @Test
+    void csvEncodingCheckRespectsAnalysisDeadline() {
+        try (var budget = new AnalysisBudget(-1)) {
+            var input = new ByteArrayInputStream(CONTENT.getBytes(StandardCharsets.UTF_8));
+            Assertions.assertThrows(AnalysisRejectedException.class, () -> FileUtils.getCsvEncoding(input));
+        }
     }
 
     @Test
