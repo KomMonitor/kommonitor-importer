@@ -108,4 +108,15 @@ public class SpatialResourceJsonEncoderTest {
         Assertions.assertEquals(2, ((ArrayNode) featureNode.get("features")).size());
     }
 
+    @Test
+    void collectionCarriesTheNormalizedGeometrySrid() {
+        var normalized = point.copy();
+        normalized.setSRID(4326);
+        var feature = new SpatialResource(RESOURCE_ID, RESOURCE_NAME, normalized, null, startDate, endDate, null);
+
+        var encoded = encoder.encodeSpatialResourcesAsJsonNode(java.util.List.of(feature));
+
+        Assertions.assertEquals("EPSG:4326", encoded.path("crs").path("properties").path("name").asText());
+    }
+
 }

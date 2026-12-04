@@ -132,9 +132,10 @@ public class GeoJsonConverter extends AbstractConverter {
         // Each SimpleFeature will be then read by the use of GeoTools and handled separately, in order to avoid
         // parsing issues.
         for (JsonNode featureNode : features) {
+            org.n52.kommonitor.importer.analysis.AnalysisBudget.check();
             SimpleFeature simpleFeature = featureJson.readFeature(featureNode.toString());
             try {
-                spatialResources.add(featureDecoder.decodeFeatureToSpatialResource(simpleFeature, propertyMapping, CRS.decode(crs)));
+                spatialResources.add(featureDecoder.withDateFormat(converterDefinition).decodeFeatureToSpatialResource(simpleFeature, propertyMapping, CRS.decode(crs)));
             } catch (DecodingException ex) {
                 LOG.error(String.format("Decoding failed for feature %s", simpleFeature.getID()));
                 LOG.debug(String.format("Failed feature decoding attributes: %s", simpleFeature.getAttributes()));
@@ -193,9 +194,10 @@ public class GeoJsonConverter extends AbstractConverter {
         // Each SimpleFeature will be then read by the use of GeoTools and handled separately, in order to avoid
         // parsing issues.
         for (JsonNode featureNode : features) {
+            org.n52.kommonitor.importer.analysis.AnalysisBudget.check();
             SimpleFeature simpleFeature = featureJson.readFeature(featureNode.toString());
             try {
-                indicatorValueList.add(featureDecoder.decodeFeatureToIndicatorValue(simpleFeature, propertyMapping, aggregationDefinitions));
+                indicatorValueList.add(featureDecoder.withDateFormat(converterDefinition).decodeFeatureToIndicatorValue(simpleFeature, propertyMapping, aggregationDefinitions));
             } catch (DecodingException ex) {
                 LOG.error(String.format("Decoding failed for feature %s", simpleFeature.getID()));
                 LOG.debug(String.format("Failed feature decoding attributes: %s", simpleFeature.getAttributes()));

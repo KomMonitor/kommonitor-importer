@@ -205,7 +205,8 @@ public abstract class AbstractConverter implements InitializingBean, Converter {
         this.supportedMimeTypes = initSupportedMimeType();
         this.supportedSchemas = initSupportedSchemas();
         this.supportedEncodings = initSupportedEncoding();
-        this.converterParameters = initConverterParameters();
+        this.converterParameters = new HashSet<>(initConverterParameters());
+        this.converterParameters.add(new ConverterParameter("Datumsformat", "Bestätigtes Datumsformat yyyy-MM-dd, dd.MM.yyyy oder d.M.yyyy; ohne Parameter unverändertes ISO-Verhalten", ConverterParameter.ParameterTypeValues.STRING, false));
         this.supportedDatasources = initSupportedDatasources();
     }
 }

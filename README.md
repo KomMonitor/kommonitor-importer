@@ -5,6 +5,23 @@ into the _KomMonitor Spatial Data Infrastructure_. The webapp provides an API fo
 that come in the shape of certain formats and converting the datasets into a KomMonitor related schema. The converted 
 datasets come available within the KomMonitor Spatial Data Infrastructure by publishing them via the _Data Management API_.
 
+## Upgrade: source hosts and stored files (breaking change)
+
+Existing HTTP and OGC API Features import definitions, including imports outside the assistant, require explicit host admission after the upgrade. The default list is empty. Before restarting the importer, inventory the hosts used by your definitions, redirects and OGC next-page links. Add the required exact hostnames in `application.yml`, for example:
+
+```yaml
+kommonitor:
+  importer:
+    sources:
+      allowed-hosts:
+        - data.example.org
+        - features.example.org
+```
+
+The equivalent Spring Boot environment setting is `KOMMONITOR_IMPORTER_SOURCES_ALLOWEDHOSTS=data.example.org,features.example.org`. Replace the example hosts with your own. Private or local destinations also require the same host in `kommonitor.importer.sources.allow-private-hosts`. The importer logs a startup warning when the admission list is empty.
+
+Uploads now belong to their request principal. Old flat uploads have no recorded owner and are no longer accessible through the API. They stay in the storage root except for regular files named `uploads` or `releases`. At startup the importer moves those files to `legacy-<timestamp>/<original-name>` under the same root and logs a warning with the destination. It then creates or validates the two storage directories. If this fails, startup stops with an error. Keep a backup and have each owner upload the files they still use, with the original names for existing FILE import definitions. Re-run previews made before the upgrade to obtain a valid reference.
+
 ## Quick Links And Further Information on KomMonitor
    - [DockerHub repositories of KomMonitor Stack](https://hub.docker.com/orgs/kommonitor/repositories)
    - [Github Repositories of KomMonitor Stack](https://github.com/KomMonitor)
