@@ -5,7 +5,7 @@ import org.geotools.referencing.CRS;
 import java.util.List;
 import static org.n52.kommonitor.importer.analysis.AnalysisModels.*;
 
-/** Advisory D6 plausibility check. Never sets the converter's CRS or transforms source data. */
+/** Advisory CRS plausibility check. Never sets the converter's CRS or transforms source data. */
 public final class CrsCandidates {
     private static final List<String> CODES=List.of("EPSG:25832","EPSG:4326","EPSG:3857","EPSG:31466","EPSG:31467");
     private CrsCandidates() {}

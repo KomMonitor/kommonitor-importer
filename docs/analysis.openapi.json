@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "KomMonitor additive B2 analysis API",
+    "title": "KomMonitor additive import analysis API",
     "version": "1.0.0",
     "description": "Local additive contract. Existing import/dry-run routes retain their semantics. Analysis retains owner-bound temporary snapshots and releases distinct snapshot-specific FILE names in owner-scoped storage with an independent release TTL. No data-management writes occur through these endpoints."
   },
@@ -311,7 +311,7 @@
           "name",
           "value"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.ParameterValueType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.ParameterValueType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "ConverterDefinitionType": {
         "type": "object",
@@ -351,7 +351,7 @@
           "name",
           "mimeType"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.ConverterDefinitionType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.ConverterDefinitionType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "DataSourceDefinitionType": {
         "type": "object",
@@ -375,7 +375,7 @@
           "type",
           "parameters"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.DataSourceDefinitionType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.DataSourceDefinitionType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "AttributeMappingType": {
         "type": "object",
@@ -402,7 +402,7 @@
           "name",
           "type"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.AttributeMappingType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.AttributeMappingType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "TimeseriesMappingType": {
         "type": "object",
@@ -427,7 +427,7 @@
         "required": [
           "indicatorValueProperty"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.TimeseriesMappingType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.TimeseriesMappingType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "IndicatorPropertyMappingType": {
         "type": "object",
@@ -456,7 +456,7 @@
           "timeseriesMappings",
           "keepMissingOrNullValueIndicator"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.IndicatorPropertyMappingType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.IndicatorPropertyMappingType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "SpatialResourcePropertyMappingType": {
         "type": "object",
@@ -504,7 +504,7 @@
           "keepAttributes",
           "keepMissingOrNullValueAttributes"
         ],
-        "description": "Existing importer DTO, org.n52.kommonitor.models.SpatialResourcePropertyMappingType. The model source is authoritative; this local schema describes its B2 use."
+        "description": "Existing importer DTO, org.n52.kommonitor.models.SpatialResourcePropertyMappingType. The model source is authoritative; this local schema describes its use in import analysis."
       },
       "SourcePosition": {
         "type": "object",

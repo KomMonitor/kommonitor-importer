@@ -183,7 +183,7 @@ public class AnalysisTargetAccess {
         }
     }
 
-    /** Read-only D6 reference through the existing user-token-relaying Data Management client. */
+    /** Read-only reference extent through the existing user-token-relaying Data Management client. */
     public double[] crsExtent(Target target) throws Exception {
         String id=switch(target.resourceType()) {
             case "INDICATOR" -> target.spatialUnitId();

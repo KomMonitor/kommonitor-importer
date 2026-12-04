@@ -78,7 +78,7 @@ public final class AnalysisModels {
         public SpatialResourcePropertyMappingType spatialPropertyMapping;
         public Integer limit;
         public Checks checks;
-        /** Same definitions as the existing indicator update/probelauf contract. */
+        /** Same definitions as the existing indicator update and dry-run contract. */
         public List<AggregationType> aggregations;
     }
     public record Source(DataSourceDefinitionType dataSource, String filename) {}
